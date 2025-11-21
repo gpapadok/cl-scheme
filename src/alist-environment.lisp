@@ -53,9 +53,9 @@
                 (cons 'list-ref #'(lambda (lst n) (nth n lst)))
                 ;; Printing
                 (cons 'print #'print)
-                (cons 'display #'princ) ; TODO: It also prints output
-                (cons 'displayln #'print)
-                (cons 'newline #'(lambda () (format t "~%")))
+                (cons 'display #'(lambda (s) (format t "~a" s)))
+                (cons 'displayln #'(lambda (s) (format t "~a" s) (terpri)))
+                (cons 'newline #'terpri)
                 ;; Type cheking
                 (cons 'atom? #'atom)
                 (cons 'boolean? #'(lambda (x) (or (null x) (eq x t))))
@@ -68,7 +68,6 @@
                 (cons 'symbol? #'symbolp)
                 (cons 'char? #'characterp)
                 (cons 'vector? #'vectorp)
-                ;; (cons 'port? nil)
                 ;;
                 (cons 'make-vector #'(lambda (size &optional (v 0))
 				                       (make-array size :initial-element v)))

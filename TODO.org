@@ -6,3 +6,4 @@
 - [ ] Implement ~quotient~.
 - [ ] Implement ~letrec~.
 - [ ] Implement named ~let~.
+- [ ] Display should print nil on next line.
