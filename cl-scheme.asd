@@ -9,6 +9,7 @@
                (:file "util")
                (:file "environment")
                (:file "evaluate")
+               (:file "load")
                (:file "alist-environment")
                (:file "special-forms"))
   :in-order-to ((test-op (test-op :cl-scheme/test))))
