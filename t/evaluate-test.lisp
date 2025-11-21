@@ -1,7 +1,5 @@
 (in-package #:cl-scheme/test)
 
-;; TODO: Add tests that should fail
-
 (deftest numeric-operations-test
   (testing "simple numeric operations"
     (ok-eval (= 2 (+ 1 1)))
@@ -31,7 +29,7 @@
     (ok-eval (and (eqv? #t #t) (eqv? #f #f) (not (eqv? #t #f))))
     (ok-eval (and (eqv? 'a 'a) (not (eqv? 'a 'b))))
     (ok-eval (eqv? 'foo 'foo))
-    ;; (ok-eval (and (eqv? 1 1) (not (eqv? 1 1.0))))
+    (ok-eval (and (eqv? 1 1) (not (eqv? 1 1.0))))
     (ok-eval (eqv? #\a #\a))
     (ok-eval (eqv? '() '()))
     (ok-eval (and (eqv? 2 2) (not (eqv? 2 2.0))))
@@ -82,6 +80,7 @@
     (ok-eval (equal? '(a b c) (memq 'a '(a b c))))
     (ok-eval (equal? '(b c) (memq 'b '(a b c))))
     (ok-eval (not (memq 'a '(b c d))))
+    (ok-eval (not (memq (list 'a) '(b (a) c))))
     (ok-eval (equal? '(101 102) (memq 101 '(100 101 102)))))
   (testing "memv"
     (ok-eval (equal? '(101 102) (memv 101 '(100 101 102)))))
@@ -159,9 +158,8 @@
   (ok-eval (equal? (list 1 4 27 256 3125)
 		           (map (lambda (x) (expt x x))
 			            (list 1 2 3 4 5))))
-  ;; TODO: Implement `&rest` in lambda list
   ;; (ok-eval (equal? (list 5 7 9)
-  ;; 		   (map + '(1 2 3) '(4 5 6))))
+  ;;   	   (map + '(1 2 3) '(4 5 6))))
   (ok-eval (equal? '(1 2)
 		           (let ((count 0))
 		             (map (lambda (ignored)

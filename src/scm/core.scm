@@ -1,6 +1,4 @@
-;; TODO: Implement iterative constructs like do, for, while, until
-
-(define (map op seq) ; TODO: This should work for multiple sequences
+(define (map op seq)
   (if (null? seq)
       seq
       (cons (op (car seq)) (map op (cdr seq)))))

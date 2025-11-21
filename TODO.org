@@ -1,0 +1,8 @@
+- [ ] Implement iterative constructs like do, for, while, until etc.
+- [ ] Implement ~&rest~ in lambda list.
+- [ ] Add more sad path tests.
+- [ ] Implement ~numerator~/~denominator~.
+- [ ] Implement ~gcd~/~lcm~.
+- [ ] Implement ~quotient~.
+- [ ] Implement ~letrec~.
+- [ ] Implement named ~let~.

@@ -16,8 +16,6 @@
               (list
                (list
                 ;; Numeric operations
-                ;; TODO: Implement `numerator`/`denominator`
-                ;; TODO: Implement `gcd`/`lcm`
                 (cons '+ #'+)
                 (cons '- #'-)
                 (cons '* #'*)
@@ -26,7 +24,6 @@
                 (cons 'abs #'abs)
                 (cons 'expt #'expt)
                 (cons 'modulo #'mod)
-                ;; (cons 'quotient #'floor) ; TODO: Implement correctly
                 (cons 'remainder #'rem)
                 (cons 'floor #'floor)
                 (cons 'ceiling #'ceiling)
@@ -54,15 +51,11 @@
                 (cons 'reverse #'reverse)
                 (cons 'list-tail #'(lambda (lst n) (nthcdr n lst)))
                 (cons 'list-ref #'(lambda (lst n) (nth n lst)))
-                ;; (cons 'memq #'(lambda (obj lst) (member obj lst :test #'eq)))
-                ;; (cons 'memv #'(lambda (obj lst) (member obj lst :test #'eq))) ; TODO: Implement correctly
-                ;; (cons 'member #'(lambda (obj lst) (member obj lst :test #'equalp)))
                 ;; Printing
                 (cons 'print #'print)
                 (cons 'display #'princ) ; TODO: It also prints output
                 (cons 'displayln #'print)
                 (cons 'newline #'(lambda () (format t "~%")))
-                (cons 'print #'print)
                 ;; Type cheking
                 (cons 'atom? #'atom)
                 (cons 'boolean? #'(lambda (x) (or (null x) (eq x t))))
