@@ -53,12 +53,10 @@ the global special form alist"
       (error "wrong number of args to if: ~a" (length args))))
 
 (defspecial or (args env)
-  ;; TODO: rename `frst`
-  (if-let (frst (evaluate (car args) env))
-    frst
-    (when (consp (cdr args))
-      (funcall #'evaluate
-               `(or ,@(cdr args)) env))))
+  (or (evaluate (car args) env)
+      (when (consp (cdr args))
+        (funcall #'evaluate
+                 `(or ,@(cdr args)) env))))
 
 (defspecial and (args env)
   (let ((frst (evaluate (car args) env)))
