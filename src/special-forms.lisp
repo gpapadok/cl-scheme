@@ -1,8 +1,6 @@
 (in-package #:cl-scheme)
 
 ;; TODO: Custom condition for malformed special form
-;; TODO: Malformation should be check in macro
-;; TODO: Should let be a non derived expression? Ponder
 
 (defun create-procedure (params body proc-env)
   (cons
@@ -24,7 +22,7 @@
       (evaluate-body body (env-extend params
                                       args
                                       macro-env))
-      env)))) ; TODO: Probably separate macro-expansion from evaluation
+      env))))
 
 (defmacro defspecial (name lambda-list &body body)
   "Defines a special form evaluation function and pushes it in
@@ -77,12 +75,11 @@ the global special form alist"
                  nil
                  (let ((clause (car clauses)))
                    (if (evaluate (clause-predicate clause) env)
-                       ;; TODO: Should work with multiple expressions for each test
                        (evaluate (clause-body clause) env)
                        (recur (cdr clauses)))))))
     (recur args)))
 
-(defspecial let (args env) ; TODO: defining same variable twice should be error
+(defspecial let (args env)
   (if (consp (car args))
       (let ((values (mapcar #'second (car args)))
             (proc (create-procedure (mapcar #'car (car args))
@@ -131,7 +128,7 @@ the global special form alist"
              (if (atom form)
                  form
                  (cond ((and (symbolp (car form))
-                             (string= 'unquote (car form))) ; TODO: Figure out how to add , reader macro
+                             (string= 'unquote (car form)))
                         (evaluate (second form) env))
                        ((contains-comma@-p form)
                         (flet ((sym-position (sym sexp)
@@ -194,7 +191,6 @@ the global special form alist"
                         (string= 'else (car clause)))
                    (member test (car clause)))
            (return-from case-form
-             ;; TODO: This should work for multiple expressions too
              (evaluate (cadr clause) env))))))
 
 (defspecial do (args env)

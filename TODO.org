@@ -7,3 +7,8 @@
 - [ ] Implement ~letrec~.
 - [ ] Implement named ~let~.
 - [ ] Display should print nil on next line.
+- [ ] ~case~ and ~cond~ should work with multiple expressions in a clause.
+- [ ] Defining a variable twice in a let form should throw an error.
+- [ ] Modify ~defspecial~ macro to also do form length check.
+- [ ] Macro expansion and evaluation are currently coupled. Separate them.
+- [ ] Add ~,~ reader macro.
