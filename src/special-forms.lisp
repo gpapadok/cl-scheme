@@ -59,10 +59,10 @@ the global special form alist"
                  `(or ,@(cdr args)) env))))
 
 (defspecial and (args env)
-  (let ((frst (evaluate (car args) env)))
-    (if (and frst (consp (cdr args)))
+  (let ((first (evaluate (car args) env)))
+    (if (and first (consp (cdr args)))
         (evaluate `(and ,@(cdr args)) env)
-        frst)))
+        first)))
 
 (defspecial define (args env)
   (if (valid-define-args-p args)
