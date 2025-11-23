@@ -18,7 +18,7 @@
   (if (member (car expr) *special-forms* :test #'string=)
       (funcall (intern (concatenate 'string "EVALUATE-" (string (car expr))) :cl-scheme)
                (cdr expr) env)
-      (error "Form ~a not implemented~%" (car expr))))
+      (error "Form ~a not implemented (this should never happend).~%" (car expr))))
 
 (defun evaluate-arguments (args env)
   (mapcar #'(lambda (form)
