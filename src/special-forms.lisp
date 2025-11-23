@@ -1,6 +1,16 @@
 (in-package #:cl-scheme)
 
-;; TODO: Custom condition for malformed special form
+(define-condition malformed-special (error)
+  ((form-name :initarg :form-name
+              :initform ""
+              :accessor form-name)
+   (n-args :initarg :n-args
+           :initform 0
+           :accessor n-args))
+  (:report
+   (lambda (condition stream)
+     (with-slots (form-name n-args) condition
+       (format stream "Invalid number of args to `~a`: ~d~%" form-name n-args)))))
 
 (defun create-procedure (params body proc-env)
   (cons
@@ -48,7 +58,7 @@ the global special form alist"
       (if (evaluate (if-condition args) env)
           (evaluate (if-then args) env)
           (evaluate (if-else args) env))
-      (error "wrong number of args to if: ~a" (length args))))
+      (error 'malformed-special :form-name 'if :n-args (length args))))
 
 (defspecial or (args env)
   (or (evaluate (car args) env)
@@ -67,7 +77,7 @@ the global special form alist"
       (env-define! env
                    (definition-variable args)
                    (evaluate (definition-value args) env))
-      (error "malformed define form")))
+      (error 'malformed-special :form-name 'define :n-args (length args))))
 
 (defspecial cond (args env)
   (labels ((recur (clauses)
@@ -121,7 +131,7 @@ the global special form alist"
   (declare (ignore env))
   (if (= (length args) 1)
       (form-of-quote args)
-      (error "wrong number of args to quote: ~a" (length args))))
+      (error 'malformed-special :form-name 'quote :n-args (length args))))
 
 (defspecial quasiquote (args env)
   (labels ((unquote-quasiquoted (form env)
@@ -147,7 +157,7 @@ the global special form alist"
                               (unquote-quasiquoted (cdr form) env)))))))
     (if (= (length args) 1)
         (unquote-quasiquoted (car args) env)
-        (error "wrong number of args to quqsiquote: ~a" (length args)))))
+        (error 'malformed-special :form-name 'unquote-quasiquoted :n-args (length args)))))
 
 (defspecial define-macro (args env)
   (env-define! env (caar args) (create-macro (cdar args) (cdr args) env))
@@ -158,7 +168,7 @@ the global special form alist"
       (if (env-lookup env (assignment-variable args))
           (env-set! env (assignment-variable args) (evaluate (assignment-value args) env))
           (error "~a undefined~%" (car args)))
-      (error "wrong number of args to set!: ~a" (length args))))
+      (error 'malformed-special :form-name 'set! :n-args (length args))))
 
 (defspecial set-car! (args env)
   (if (= (length args) 2)
@@ -169,7 +179,7 @@ the global special form alist"
                          (cons (evaluate (assignment-value args) env)
                                (cdr val)))
             (error "~a not a list~%" (assignment-variable args))))
-      (error "wrong number of args to set-car!: ~a" (length args))))
+      (error 'malformed-special :form-name 'set-car! :n-args (length args))))
 
 (defspecial set-cdr! (args env)
   (if (= (length args) 2)
@@ -180,7 +190,7 @@ the global special form alist"
                          (cons (car val)
                                (evaluate (assignment-value args) env)))
             (error "~a not a list~%" (assignment-variable args))))
-      (error "wrong number of args to set-cdr!: ~a" (length args))))
+      (error 'malformed-special :form-name 'set-cdr! :n-args (length args))))
 
 (defspecial case (args env)
   (let ((test (evaluate (car args) env)))
@@ -220,9 +230,9 @@ the global special form alist"
               result
               (setf evaluated t
                     result (evaluate (car args) env)))))
-      (error "malformed delay special form~%")))
+      (error 'malformed-special :form-name 'delay :n-args (length args))))
 
 (defspecial force (args env)
   (if (= (length args) 1)
       (funcall (evaluate (car args) env))
-      (error "malformed force special form")))
+      (error 'malformed-special :form-name 'force :n-args (length args))))
