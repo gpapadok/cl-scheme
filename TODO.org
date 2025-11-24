@@ -1,14 +1,19 @@
+* New Implementations
 - [ ] Implement iterative constructs like do, for, while, until etc.
 - [ ] Implement ~&rest~ in lambda list.
-- [ ] Add more sad path tests.
 - [ ] Implement ~numerator~/~denominator~.
 - [ ] Implement ~gcd~/~lcm~.
 - [ ] Implement ~quotient~.
 - [ ] Implement ~letrec~.
 - [ ] Implement named ~let~.
+- [ ] Add ~,~ reader macro.
+
+* Fixes
 - [ ] Display should print nil on next line.
 - [ ] ~case~ and ~cond~ should work with multiple expressions in a clause.
 - [ ] Defining a variable twice in a let form should throw an error.
-- [ ] Modify ~defspecial~ macro to also do form length check.
 - [ ] Macro expansion and evaluation are currently coupled. Separate them.
-- [ ] Add ~,~ reader macro.
+
+* Code quality and tests
+- [ ] Add more sad path tests.
+- [ ] Modify ~defspecial~ macro to also do form length check.
