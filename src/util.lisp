@@ -37,6 +37,11 @@
 (defun expression-arguments (expr) (cdr expr))
 (defun operator-lambda (expr) (cdr expr))
 
+(defmacro with-expression ((operator-sym arguments-sym) expression &body body)
+  `(let ((,operator-sym (expression-operator ,expression))
+         (,arguments-sym (expression-arguments ,expression)))
+     ,@body))
+
 (defun valid-define-args-p (form)
   (or (consp (car form))
       (= (length form) 2)))

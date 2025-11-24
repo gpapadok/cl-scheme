@@ -25,15 +25,14 @@
               (evaluate form env))
           args))
 
-(defun evaluate-application (expr env) ; TODO: Can this be simplified?
-  (let ((operator (evaluate (expression-operator expr) env)))
-    (cond
-      ((functionp operator)
-       (apply operator
-              (evaluate-arguments (expression-arguments expr) env)))
-      ((or (procedurep operator) (macrop operator))
-       (funcall (operator-lambda operator) (expression-arguments expr) env))
-      (t (error "~a not callable" (expression-operator expr))))))
+(defun evaluate-application (expr env)
+  (with-expression (raw-operator raw-arguments) expr
+    (let ((operator (evaluate raw-operator env)))
+      (cond ((functionp operator)
+             (apply operator (evaluate-arguments raw-arguments env)))
+            ((or (procedurep operator) (macrop operator))
+             (funcall (operator-lambda operator) raw-arguments env))
+            (t (error "~a not callable" raw-operator))))))
 
 (defun self-evaluating-p (expr)
   (or (numberp expr) (stringp expr) (keywordp expr) (vectorp expr)))
