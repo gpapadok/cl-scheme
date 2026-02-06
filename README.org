@@ -27,7 +27,30 @@
 A Scheme written in Common Lisp to take advantage of the built-in
 tools Lisp offers to read and evaluate structured expressions.  This
 implementation is a subset of [[https://conservatory.scheme.org/schemers/Documents/Standards/R5RS/r5rs.pdf][r5rs.pdf]].  Tested and developed only
-with Steel Bank Common Lisp.
+with SBCL (Steel Bank Common Lisp).
+
+** A few words about scheme
+
+Scheme is a very simple language, stripped down to the bear
+essentials.  The most popular implementation is [[https://racket-lang.org][Racket]] and it is used
+primarily for research.  Its primary goal is to teach how a very
+simple toolset and a lot of freedom can derive all the major
+programming paradigms. Developed for educational purposes while
+reading [[https://mitp-content-server.mit.edu/books/content/sectbyfn/books_pres_0/6515/sicp.zip/index.html][SICP]].
+
+From the Scheme standard:
+
+#+begin_quote
+Programming languages should be designed not by piling feature on top
+of feature, but by removing the weaknesses and restrictions that make
+additional features appear necessary. Scheme demonstrates that a very
+small number of rules for forming expressions, with no restrictions on
+how they are composed, suffice to form a practical and efficient
+programming language that is flexible enough to support most of the
+major programming paradigms in use today.
+#+end_quote
+
+** Usage
 
 Build with:
 #+begin_src bash
