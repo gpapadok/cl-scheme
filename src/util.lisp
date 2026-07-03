@@ -59,7 +59,8 @@
 (defun system-relative-pathname (path)
   (asdf:system-relative-pathname :cl-scheme path))
 
-(defconstant +scheme-path+ "src/scm/")
+(eval-when (:compile-toplevel :load-toplevel :execute)
+  (defconstant +scheme-path+ "src/scm/"))
 
 (defun scheme-pathname (path)
   (system-relative-pathname (merge-pathnames path +scheme-path+)))
