@@ -138,7 +138,7 @@ the global special form alist"
              (if (atom form)
                  form
                  (cond ((and (symbolp (car form))
-                             (string= 'unquote (car form)))
+                             (string-equal 'unquote (car form)))
                         (evaluate (second form) env))
                        ((contains-comma@-p form)
                         (flet ((sym-position (sym sexp)
@@ -147,7 +147,7 @@ the global special form alist"
                                            :test #'(lambda (item x)
                                                      (and (consp x)
                                                           (symbolp (car x))
-                                                          (string= item (car x)))))))
+                                                          (string-equal item (car x)))))))
                           (let ((pos (sym-position 'unquote-splicing form)))
                             (append (unquote-quasiquoted (subseq form 0 pos) env)
                                     (evaluate (cadr (nth pos form)) env)
@@ -198,7 +198,7 @@ the global special form alist"
       named case-form
       for clause in (cdr args)
       do (when (or (and (symbolp (car clause))
-                        (string= 'else (car clause)))
+                        (string-equal 'else (car clause)))
                    (member test (car clause)))
            (return-from case-form
              (evaluate (cadr clause) env))))))

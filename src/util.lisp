@@ -27,7 +27,7 @@
   (some #'(lambda (x)
             (and (consp x)
                  (symbolp (car x))
-                 (string= 'unquote-splicing (car x))))
+                 (string-equal 'unquote-splicing (car x))))
         sexp))
 
 (defun assignment-variable (form) (car form))

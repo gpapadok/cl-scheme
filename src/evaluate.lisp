@@ -12,11 +12,13 @@
 (defun special-form-p (expr)
   (and (consp expr)
        (symbolp (car expr))
-       (member (car expr) *special-forms* :test #'string=)))
+       (member (car expr) *special-forms* :test #'string-equal)))
 
 (defun evaluate-special-form (expr env)
-  (if (member (car expr) *special-forms* :test #'string=)
-      (funcall (intern (concatenate 'string "EVALUATE-" (string (car expr))) :cl-scheme)
+  (if (member (car expr) *special-forms* :test #'string-equal)
+      (funcall (intern
+                (concatenate 'string "EVALUATE-" (string-upcase (string (car expr))))
+                :cl-scheme)
                (cdr expr) env)
       (error "Form ~a not implemented (this should never happend).~%" (car expr))))
 

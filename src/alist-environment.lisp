@@ -121,7 +121,7 @@
       (multiple-value-bind (_ ok) (frame-lookup (first-frame env) sym)
         (declare (ignore _))
         (if ok
-            (setf (cdr (assoc sym (first-frame env))) value)
+            (setf (cdr (assoc sym (first-frame env) :test #'string-equal)) value)
             (env-set! (enclosing-env env) sym value)))))
 
 (defmethod env-extend (params args (env alist-env))
@@ -155,7 +155,7 @@
   (mapcar #'cdr frame))
 
 (defun frame-lookup (frame name)
-  (let ((pair (assoc name frame :test #'string=)))
+  (let ((pair (assoc name frame :test #'string-equal)))
     (values (cdr pair) (not (null pair)))))
 
 (defun bind-to-frame (frame var val)
