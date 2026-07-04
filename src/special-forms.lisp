@@ -12,6 +12,18 @@
      (with-slots (form-name n-args) condition
        (format stream "Invalid number of args to `~a`: ~d~%" form-name n-args)))))
 
+(define-condition syntax-error (error)
+    ((form-name :initarg :form-name
+                :initform ""
+                :accessor form-name)
+     (message :initarg :message
+              :initform "unknown message"
+              :accessor error-message))
+  (:report
+   (lambda (condition stream)
+     (with-slots (form-name message) condition
+       (format stream "~a in `~a`~%" message form-name)))))
+
 (defun create-procedure (params body proc-env)
   (cons
    'procedure
@@ -89,21 +101,32 @@ the global special form alist"
                        (recur (cdr clauses)))))))
     (recur args)))
 
+(defun check-duplicate-bindings (bindings)
+  (let ((vars (mapcar #'car bindings)))
+    (when (/= (length vars)
+              (length (remove-duplicates vars :test #'string-equal)))
+      (error 'syntax-error :vars vars))))
+
 (defspecial let (args env)
   (if (consp (car args))
-      (let ((values (mapcar #'second (car args)))
-            (proc (create-procedure (mapcar #'car (car args))
-                                    (cdr args)
-                                    env)))
-        (funcall (cdr proc) values env))
-      (let* ((name (car args))
-             (values (mapcar #'second (second args)))
-             (proc-env (env-copy env)) ; This may be inefficient
-             (proc (create-procedure (mapcar #'car (second args))
-                                     (cddr args)
-                                     proc-env)))
-        (env-define! proc-env name proc)
-        (funcall (cdr proc) values proc-env))))
+      (progn
+        (check-duplicate-bindings (car args))
+        (let ((values (mapcar #'second (car args)))
+              (proc (create-procedure (mapcar #'car (car args))
+                                      (cdr args)
+                                      env)))
+          (funcall (cdr proc) values env)))
+      ;; Named let
+      (progn
+        (check-duplicate-bindings (second args))
+        (let* ((name (car args))
+               (values (mapcar #'second (second args)))
+               (proc-env (env-copy env)) ; This may be inefficient
+               (proc (create-procedure (mapcar #'car (second args))
+                                       (cddr args)
+                                       proc-env)))
+          (env-define! proc-env name proc)
+          (funcall (cdr proc) values proc-env)))))
 
 (defspecial let* (args env)
   (evaluate-body (cdr args)

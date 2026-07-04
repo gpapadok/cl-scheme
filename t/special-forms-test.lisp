@@ -137,9 +137,8 @@
 			                  (loop (cdr numbers)
 				                    nonneg
 				                    (cons (car numbers) neg)))))))
-    (ok-eval (let ((x 1)                ; This should not work
-		           (x 2))
-	           x))
+    (signals (evaluate (quote (let ((x 1) (x 2)) x)) *global-test-env*)
+        'cl-scheme::syntax-error)
     (ok-eval (let ((even?
 		             (lambda (n)
 		               (if (zero? n)
