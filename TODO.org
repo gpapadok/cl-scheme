@@ -7,6 +7,7 @@
 - [ ] Implement ~letrec~.
 - [ ] Implement named ~let~.
 - [ ] Add ~,~ reader macro.
+- [ ] ~set-car!~ and ~set-cdr!~ should also work on expressions not just variables.
 
 * Fixes
 - [ ] Display should print nil on next line.
