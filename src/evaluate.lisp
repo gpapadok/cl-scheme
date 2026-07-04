@@ -20,7 +20,7 @@
                 (concatenate 'string "EVALUATE-" (string-upcase (string (car expr))))
                 :cl-scheme)
                (cdr expr) env)
-      (error "Form ~a not implemented (this should never happend).~%" (car expr))))
+      (error "Form ~a not implemented (this should never happen).~%" (car expr))))
 
 (defun evaluate-arguments (args env)
   (mapcar #'(lambda (form)

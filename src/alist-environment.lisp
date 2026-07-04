@@ -56,7 +56,7 @@
                 (cons 'display #'(lambda (s) (format t "~a" s)))
                 (cons 'displayln #'(lambda (s) (format t "~a" s) (terpri)))
                 (cons 'newline #'terpri)
-                ;; Type cheking
+                ;; Type checking
                 (cons 'atom? #'atom)
                 (cons 'boolean? #'(lambda (x) (or (null x) (eq x t))))
                 (cons 'integer? #'integerp)
