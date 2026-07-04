@@ -1,11 +1,26 @@
 (in-package #:cl-scheme/test)
 
 (deftest set-test
-  (ok-eval (let ((seq '(1 2 3)))
+  (ok-eval (let ((seq (list 1 2 3)))
 	     (and (set-car! seq 0)
 		  (equal? seq '(0 2 3))
 		  (set-cdr! seq '(4 5))
 		  (equal? seq '(0 4 5))))))
+
+(deftest set-mutation-shared-structure-test
+  (testing "set-car! mutates in place (shared structure)"
+    (ok-eval (begin
+               (define x (cons (quote a) (quote b)))
+               (define y x)
+               (set-car! x (quote z))
+               (eq? (car y) (quote z)))))
+  (testing "set-cdr! mutates in place (shared structure)"
+    (ok-eval (begin
+               (define x (cons (quote a) (quote b)))
+               (define y x)
+               (set-cdr! x (quote z))
+               (eq? (cdr y) (quote z))))))
+
 
 (deftest do-test
   (ok-eval (let ((x 1))
