@@ -37,7 +37,7 @@
             (t (error "~a not callable" raw-operator))))))
 
 (defun self-evaluating-p (expr)
-  (or (numberp expr) (stringp expr) (keywordp expr) (vectorp expr)))
+  (or (numberp expr) (stringp expr) (characterp expr) (keywordp expr) (vectorp expr)))
 
 (defun variablep (expr) (symbolp expr))
 
@@ -51,7 +51,6 @@
     ((special-form-p expr) (evaluate-special-form expr env))
     ((variablep expr) (lookup-variable expr env))
     ((applicationp expr) (evaluate-application expr env))
-    ((atom expr) expr)
     (t (error "Unknown expression ~a" expr))))
 
 (defun evaluate-body (body env)
