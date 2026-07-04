@@ -63,7 +63,9 @@
     (ok-eval (equal? (make-vector 5 'a)
                      (make-vector 5 'a)))
     (ok-eval (not (equal? (lambda (x) x)
-                          (lambda (y) y))))))
+                          (lambda (y) y))))
+    (ok-eval (not (equal? "abc" "ABC"))) ; R5RS: case-sensitive
+    ))
 
 (deftest list-test
   (testing "generic list functions"

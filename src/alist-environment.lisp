@@ -74,9 +74,11 @@
                 (cons 'vector-set! #'(lambda (vec pos v)
 				                       (setf (aref vec pos) v)))
                 ;;
+                (cons 'vector-ref #'(lambda (vec pos)
+                                     (aref vec pos)))
+                (cons 'vector-length #'length)
                 (cons 'eq? #'eq)
                 (cons 'eqv? #'eql)
-                (cons 'equal? #'equalp)
                 (cons 'not #'not)
                 (cons 'string=? #'string=)
                 (cons 'error #'error)

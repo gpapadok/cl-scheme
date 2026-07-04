@@ -1,3 +1,18 @@
+(define (equal? a b)
+  (or (eqv? a b)
+      (and (pair? a) (pair? b)
+           (equal? (car a) (car b))
+           (equal? (cdr a) (cdr b)))
+      (and (string? a) (string? b)
+           (string=? a b))
+      (and (vector? a) (vector? b)
+           (let ((len (vector-length a)))
+             (and (= len (vector-length b))
+                  (let loop ((i 0))
+                    (or (= i len)
+                        (and (equal? (vector-ref a i) (vector-ref b i))
+                             (loop (+ i 1))))))))))
+
 (define (map op seq)
   (if (null? seq)
       seq
