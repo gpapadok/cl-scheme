@@ -138,7 +138,9 @@
 
 (defmethod env-extend-with-bindings* ((env alist-env) bindings)
   (destructuring-bind (bind . rest) bindings
-    (let ((extended (env-extend (list (car bind)) (cdr bind) env)))
+    (let ((extended (env-extend (list (car bind))
+                                (list (evaluate (second bind) env))
+                                env)))
       (labels ((recur (binds)
                  (if (null binds)
                      extended
