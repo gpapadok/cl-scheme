@@ -138,7 +138,8 @@ non-comment character is found, or EOF is reached."
           (#\` (%read-quasiquote stream))
           (#\, (%read-comma stream))
           (#\" (%read-string stream))
-          (#\( #\[ (%read-list stream))
+          (#\( (%read-list stream #\)))
+          (#\[ (%read-list stream #\]))
           (#\) #\] (%read-unexpected-closer stream))
           (t (%read-atom stream))))))
 
@@ -189,14 +190,51 @@ non-comment character is found, or EOF is reached."
 
 (defun %read-string (stream)
   "Read a string literal from STREAM, called after the opening '\"'."
-  (declare (ignore stream))
-  (error "Not implemented yet."))
+  (with-output-to-string (buf)
+    (loop
+      (let ((ch (read-char stream nil nil)))
+        (when (null ch)
+          (read-error "Unexpected EOF inside string literal"))
+        (cond
+          ((char= ch #\\)
+           (let ((escaped (read-char stream nil nil)))
+             (when (null escaped)
+               (read-error "Unexpected EOF inside string escape"))
+             (case escaped
+               (#\r (write-char #\Return buf))
+               (t (write-char escaped buf)))))
+          ((char= ch #\")
+           (return))
+          (t
+           (write-char ch buf)))))))
 
-(defun %read-list (stream)
-  "Read a list or vector-like delimited form from STREAM, called after
-the opening '(' or '[' has been consumed."
-  (declare (ignore stream))
-  (error "Not implemented yet."))
+(defun %read-list (stream close-char)
+  "Read a list or vector from STREAM, called after the opening '(' or
+'[' has been consumed. Returns a list for ()/[], or a vector for #()."
+  (let ((elems nil))
+    (loop
+    (%skip-whitespace-and-comments stream)
+    (let ((ch (peek-char nil stream nil nil)))
+      (cond
+        ((null ch)
+         (read-error "Unterminated list"))
+        ((char= ch close-char)
+         (read-char stream)
+         (return
+           (case close-char
+             (#\) (nreverse elems))
+             (#\] (coerce (nreverse elems) 'vector)))))
+        ((char= ch #\.)
+         (read-char stream)
+         (let ((cdr-val (%scheme-read stream t nil)))
+           (%skip-whitespace-and-comments stream)
+           (let ((closing (read-char stream nil nil)))
+             (unless (and closing (char= closing close-char))
+               (read-error "Expected ~c after cdr in dotted pair, got ~a"
+                           close-char closing)))
+           (return (nconc (nreverse elems) cdr-val))))
+        (t
+         (push (%scheme-read stream t nil) elems))))))
 
 (defun %read-unexpected-closer (stream)
   "Signal an error for an unexpected closing delimiter."
