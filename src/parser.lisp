@@ -60,3 +60,28 @@ returns EOF-VALUE instead of signalling an error."
   "Read all Scheme datums from STRING, returning them as a list."
   (declare (ignore string))
   (error "Not implemented yet."))
+
+;;; ------------------------------------------------------------------
+;;; Helpers
+;;; ------------------------------------------------------------------
+
+(defun whitespace-char-p (ch)
+  (member ch '(#\Space #\Tab #\Newline #\Return #\Page) :test #'char=))
+
+(defun delimiter-char-p (ch)
+  "Characters that end a token in Scheme."
+  (or (whitespace-char-p ch)
+      (member ch '(#\( #\) #\[ #\] #\" #\; #\,) :test #'char=)))
+
+(defun skip-whitespace (stream)
+  "Consume whitespace characters from STREAM."
+  (loop
+    for ch = (peek-char nil stream nil nil)
+    while (and ch (whitespace-char-p ch))
+    do (read-char stream)))
+
+(defun skip-line-comment (stream)
+  "Skip from current position to end of line."
+  (loop
+    for ch = (read-char stream nil nil)
+    until (or (null ch) (char= ch #\Newline))))
