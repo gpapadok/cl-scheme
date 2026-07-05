@@ -37,6 +37,16 @@
 (defun expression-arguments (expr) (cdr expr))
 (defun operator-lambda (expr) (cdr expr))
 
+(defun compose (&rest fns)
+  "Return a new function that is the composition of the given functions."
+  (if (null fns)
+      #'identity
+      (let ((fns (reverse fns)))
+        (lambda (x)
+          (reduce (lambda (v f) (funcall f v))
+                  fns
+                  :initial-value x)))))
+
 (defmacro with-expression ((operator-sym arguments-sym) expression &body body)
   `(let ((,operator-sym (expression-operator ,expression))
          (,arguments-sym (expression-arguments ,expression)))

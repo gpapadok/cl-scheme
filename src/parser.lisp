@@ -202,3 +202,43 @@ the opening '(' or '[' has been consumed."
   "Signal an error for an unexpected closing delimiter."
   (let ((ch (peek-char nil stream nil nil)))
     (read-error "Unexpected closing delimiter: ~c" ch)))
+
+(defun %read-identifier-chars (stream)
+  "Read consecutive non-delimiter characters from STREAM."
+  (with-output-to-string (buf)
+    (loop
+      (let ((ch (peek-char nil stream nil nil)))
+        (when (or (null ch) (delimiter-char-p ch))
+          (return))
+        (write-char (read-char stream) buf)))))
+
+(defun %read-atom (stream)
+  "Read an atom (symbol or number) from STREAM."
+  (funcall (compose #'%parse-atom #'%read-identifier-chars) stream))
+
+(defun %scheme-symbol (name)
+  "Intern NAME as a symbol in the cl-scheme package, preserving case."
+  (intern name '#:cl-scheme))
+
+(defun %parse-atom (token)
+  "Parse a raw token string into a Scheme value."
+  (or (%try-parse-number token 10)
+      (%scheme-symbol (string-downcase token))))
+
+(defun %try-parse-number (token radix)
+  "Attempt to parse TOKEN as a number in the given RADIX.
+Returns the number, or NIL if it doesn't parse."
+  ;; cl:parse-integer handles +/- sign, returns nil on failure
+  (or
+   ;; Integer
+   (handler-case
+       (let ((n (parse-integer token :radix radix :junk-allowed nil)))
+         n)
+     (error () nil))
+   ;; Float / rational — only for base 10
+   (when (= radix 10)
+     (handler-case
+         (let ((*read-base* 10)
+               (*read-eval* nil))
+           (cl:read-from-string token nil nil))
+       (error () nil)))))
