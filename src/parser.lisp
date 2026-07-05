@@ -85,3 +85,120 @@ returns EOF-VALUE instead of signalling an error."
   (loop
     for ch = (read-char stream nil nil)
     until (or (null ch) (char= ch #\Newline))))
+
+(defun skip-block-comment (stream)
+  "Skip a #| ... |# block comment (nesting supported)."
+  (let ((depth 1))
+    (loop
+      for ch = (read-char stream nil nil)
+      while (and ch (> depth 0))
+      do (cond
+           ((and (char= ch #\|)
+                 (char= (peek-char nil stream nil #\Nul) #\#))
+            (read-char stream)
+            (decf depth))
+           ((and (char= ch #\#)
+                 (char= (peek-char nil stream nil #\Nul) #\|))
+            (read-char stream)
+            (incf depth)))
+      finally (when (> depth 0)
+                (read-error "Unterminated block comment")))))
+
+
+;;; ------------------------------------------------------------------
+;;; Core dispatch
+;;; ------------------------------------------------------------------
+
+(defun %skip-whitespace-and-comments (stream)
+  "Skip whitespace and line comments. Returns when a non-whitespace,
+non-comment character is found, or EOF is reached."
+  (loop
+    (skip-whitespace stream)
+    (let ((ch (peek-char nil stream nil nil)))
+      (cond
+        ((null ch)
+         (return))
+        ((char= ch #\;)
+         (read-char stream)
+         (skip-line-comment stream))
+        (t
+         (return))))))
+
+(defun %scheme-read (stream eof-error-p eof-value)
+  "Internal entry point: skip whitespace/comments, then dispatch on next char."
+  (%skip-whitespace-and-comments stream)
+  (let ((ch (peek-char nil stream nil nil)))
+    (if (null ch)
+        (if eof-error-p
+            (error 'end-of-file :stream stream)
+            eof-value)
+        (case ch
+          (#\# (%read-hash stream))
+          (#\' (%read-quote stream))
+          (#\` (%read-quasiquote stream))
+          (#\, (%read-comma stream))
+          (#\" (%read-string stream))
+          (#\( #\[ (%read-list stream))
+          (#\) #\] (%read-unexpected-closer stream))
+          (t (%read-atom stream))))))
+
+(defun %read-line-comment (stream)
+  "Consume a line comment from STREAM."
+  (read-char stream)
+  (skip-line-comment stream))
+
+(defun %read-hash (stream)
+  "Consume '#' and parse a hash-prefixed datum from STREAM."
+  (read-char stream)
+  (let ((ch (peek-char nil stream nil nil)))
+    (cond
+      ((and ch (char= ch #\|))
+       (read-char stream)
+       (skip-block-comment stream)
+       nil)
+      ((and ch (char= ch #\;))
+       (read-char stream)
+       (%scheme-read stream t nil)
+       nil)
+      (t
+       (%read-hash-prefix stream ch)))))
+
+(defun %read-quote (stream)
+  "Read a quote form from STREAM."
+  (read-char stream)
+  (list (%scheme-symbol "quote")
+        (%scheme-read stream t nil)))
+
+(defun %read-quasiquote (stream)
+  "Read a quasiquote form from STREAM."
+  (read-char stream)
+  (list (%scheme-symbol "quasiquote")
+        (%scheme-read stream t nil)))
+
+(defun %read-comma (stream)
+  "Read an unquote or unquote-splicing form from STREAM."
+  (read-char stream)
+  (let ((ch (peek-char nil stream nil nil)))
+    (if (and ch (char= ch #\@))
+        (progn
+          (read-char stream)
+          (list (%scheme-symbol "unquote-splicing")
+                (%scheme-read stream t nil)))
+        (list (%scheme-symbol "unquote")
+              (%scheme-read stream t nil)))))
+
+(defun %read-string (stream)
+  "Read a string literal from STREAM, called after the opening '\"'."
+  (declare (ignore stream))
+  (error "Not implemented yet."))
+
+(defun %read-list (stream)
+  "Read a list or vector-like delimited form from STREAM, called after
+the opening '(' or '[' has been consumed."
+  (declare (ignore stream))
+  (error "Not implemented yet."))
+
+(defun %read-unexpected-closer (stream)
+  "Signal an error for an unexpected closing delimiter."
+  (let ((ch (peek-char nil stream nil nil)))
+    (read-error "Unexpected closing delimiter: ~c" ch)))
