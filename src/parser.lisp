@@ -124,24 +124,32 @@ non-comment character is found, or EOF is reached."
         (t
          (return))))))
 
+(defparameter *comment-marker* (list :comment)
+  "Unique marker returned by %READ-HASH for block/datum comments,
+signaling that no datum was produced and reading should continue.")
+
 (defun %scheme-read (stream eof-error-p eof-value)
-  "Internal entry point: skip whitespace/comments, then dispatch on next char."
-  (%skip-whitespace-and-comments stream)
-  (let ((ch (peek-char nil stream nil nil)))
-    (if (null ch)
-        (if eof-error-p
-            (error 'end-of-file :stream stream)
-            eof-value)
-        (case ch
-          (#\# (%read-hash stream))
-          (#\' (%read-quote stream))
-          (#\` (%read-quasiquote stream))
-          (#\, (%read-comma stream))
-          (#\" (%read-string stream))
-          (#\( (%read-list stream #\)))
-          (#\[ (%read-list stream #\]))
-          ((#\) #\]) (%read-unexpected-closer stream))
-          (t (%read-atom stream))))))
+  "Internal entry point: skip whitespace/comments, then dispatch on next
+char. Loops past block/datum comments, which produce no datum."
+  (loop
+    (%skip-whitespace-and-comments stream)
+    (let ((ch (peek-char nil stream nil nil)))
+      (if (null ch)
+          (return (if eof-error-p
+                      (error 'end-of-file :stream stream)
+                      eof-value))
+          (let ((result (case ch
+                          (#\# (%read-hash stream))
+                          (#\' (%read-quote stream))
+                          (#\` (%read-quasiquote stream))
+                          (#\, (%read-comma stream))
+                          (#\" (%read-string stream))
+                          (#\( (%read-list stream #\)))
+                          (#\[ (%read-list stream #\]))
+                          ((#\) #\]) (%read-unexpected-closer stream))
+                          (t (%read-atom stream)))))
+            (unless (eq result *comment-marker*)
+              (return result)))))))
 
 (defun %read-line-comment (stream)
   "Consume a line comment from STREAM."
@@ -152,17 +160,10 @@ non-comment character is found, or EOF is reached."
   "Consume '#' and parse a hash-prefixed datum from STREAM."
   (read-char stream)
   (let ((ch (peek-char nil stream nil nil)))
-    (cond
-      ((and ch (char= ch #\|))
-       (read-char stream)
-       (skip-block-comment stream)
-       nil)
-      ((and ch (char= ch #\;))
-       (read-char stream)
-       (%scheme-read stream t nil)
-       nil)
-      (t
-       (%read-hash-prefix stream ch)))))
+    (case ch
+      (#\| (read-char stream) (skip-block-comment stream) *comment-marker*)
+      (#\; (read-char stream) (%scheme-read stream t nil) *comment-marker*)
+      (t (%read-hash-prefix stream ch)))))
 
 (defparameter *hash-boolean-literals*
   '(("t" . t) ("true" . t)
