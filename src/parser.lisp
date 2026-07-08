@@ -188,6 +188,16 @@ non-comment character is found, or EOF is reached."
         (list (%scheme-symbol "unquote")
               (%scheme-read stream t nil)))))
 
+(defparameter *string-escapes*
+  '((#\n . #\Newline)
+    (#\t . #\Tab)
+    (#\r . #\Return)
+    (#\a . #\Bell)
+    (#\b . #\Backspace)
+    (#\0 . #\Null))
+  "Mapping from string escape characters to the characters they expand to.
+Any escape not present here expands to itself.")
+
 (defun %read-string (stream)
   "Read a string literal from STREAM. Consumes the opening '\"'."
   (read-char stream)
@@ -201,9 +211,9 @@ non-comment character is found, or EOF is reached."
            (let ((escaped (read-char stream nil nil)))
              (when (null escaped)
                (read-error "Unexpected EOF inside string escape"))
-             (case escaped
-               (#\r (write-char #\Return buf))
-               (t (write-char escaped buf)))))
+             (write-char
+              (or (cdr (assoc escaped *string-escapes*)) escaped)
+              buf)))
           ((char= ch #\")
            (return))
           (t
