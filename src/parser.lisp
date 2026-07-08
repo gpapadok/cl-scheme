@@ -43,23 +43,24 @@
   "Read one Scheme datum from STREAM.
 If EOF-ERROR-P is nil and end-of-file is reached before any token,
 returns EOF-VALUE instead of signalling an error."
-  (declare (ignore stream eof-error-p eof-value))
-  (error "Not implemented yet."))
+  (%scheme-read stream eof-error-p eof-value))
 
 (defun scheme-read-from-string (string &optional (eof-error-p t) eof-value)
   "Read one Scheme datum from STRING."
-  (declare (ignore string eof-error-p eof-value))
-  (error "Not implemented yet."))
+  (with-input-from-string (stream string)
+    (scheme-read stream eof-error-p eof-value)))
 
 (defun scheme-read-all (stream)
   "Read all Scheme datums from STREAM, returning them as a list."
-  (declare (ignore stream))
-  (error "Not implemented yet."))
+  (let ((eof (list nil)))
+    (loop for datum = (scheme-read stream nil eof)
+          until (eq datum eof)
+          collect datum)))
 
 (defun scheme-read-all-from-string (string)
   "Read all Scheme datums from STRING, returning them as a list."
-  (declare (ignore string))
-  (error "Not implemented yet."))
+  (with-input-from-string (stream string)
+    (scheme-read-all stream)))
 
 ;;; ------------------------------------------------------------------
 ;;; Helpers
