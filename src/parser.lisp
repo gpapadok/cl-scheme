@@ -184,8 +184,28 @@ after '#', not yet consumed."
      (%read-character stream))
     (#\(
      (coerce (%read-list stream #\)) 'vector))
+    ((#\b #\B)
+     (read-char stream)
+     (%read-prefixed-number stream 2))
+    ((#\o #\O)
+     (read-char stream)
+     (%read-prefixed-number stream 8))
+    ((#\d #\D)
+     (read-char stream)
+     (%read-prefixed-number stream 10))
+    ((#\x #\X)
+     (read-char stream)
+     (%read-prefixed-number stream 16))
     (t
      (read-error "Unknown # prefix: #~a" (or ch2 "EOF")))))
+
+(defun %read-prefixed-number (stream radix)
+  "Read a number token from STREAM after a radix prefix (#b, #o, #d, #x)."
+  (let ((token (%read-identifier-chars stream)))
+    (or (%try-parse-number token radix)
+        (read-error "Invalid number literal: #~a~a"
+                    (ecase radix (2 "b") (8 "o") (10 "d") (16 "x"))
+                    token))))
 
 ;;; ------------------------------------------------------------------
 ;;; Character literals
