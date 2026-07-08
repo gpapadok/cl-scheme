@@ -23,6 +23,7 @@
   :serial t
   :components ((:file "package")
                (:file "util")
+               (:file "parser-test")
                (:file "evaluate-test")
                (:file "special-forms-test"))
   :perform (test-op (o c) (symbol-call :rove :run c)))
