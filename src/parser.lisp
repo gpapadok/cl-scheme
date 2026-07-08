@@ -196,6 +196,12 @@ after '#', not yet consumed."
     ((#\x #\X)
      (read-char stream)
      (%read-prefixed-number stream 16))
+    ((#\e #\E)
+     (read-char stream)
+     (%read-exact-number stream t))
+    ((#\i #\I)
+     (read-char stream)
+     (%read-exact-number stream nil))
     (t
      (read-error "Unknown # prefix: #~a" (or ch2 "EOF")))))
 
@@ -206,6 +212,17 @@ after '#', not yet consumed."
         (read-error "Invalid number literal: #~a~a"
                     (ecase radix (2 "b") (8 "o") (10 "d") (16 "x"))
                     token))))
+
+(defun %read-exact-number (stream exactp)
+  "Read a number from STREAM after an exactness prefix (#e or #i),
+optionally followed by a radix prefix (#b, #o, #d, #x)."
+  (let ((num (if (eql (peek-char nil stream nil nil) #\#)
+                 (progn (read-char stream)
+                        (%read-hash-prefix stream (peek-char nil stream nil nil)))
+                 (%read-prefixed-number stream 10))))
+    (if exactp
+        (rationalize num)
+        (float num 1.0d0))))
 
 ;;; ------------------------------------------------------------------
 ;;; Character literals
