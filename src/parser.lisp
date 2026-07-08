@@ -3,12 +3,18 @@
 ;;; ============================================================
 ;;; Scheme Reader / Parser
 ;;;
-;;; A hand-written recursive-descent parser that turns a character
-;;; stream into CL values matching the evaluator's expected AST.
+;;; A hand-written reader that turns a character stream into CL values
+;;; matching the evaluator's expected AST.
 ;;;
 ;;; Design notes
 ;;; ------------
-;;; * Does NOT touch CL's *readtable* — all parsing is manual.
+;;; * Character dispatch is driven by *SCHEME-READTABLE* (see
+;;;   readtable.lisp), a structure separate from CL's *readtable*, which
+;;;   this code never touches.
+;;; * Reader functions follow the CL convention: the read loop consumes
+;;;   the macro character, then calls the handler as (STREAM CHAR). A
+;;;   handler returns the datum read, or no values — (values) — when it
+;;;   consumed only a comment.
 ;;; * Scheme symbols are interned in #:cl-scheme preserving lowercase.
 ;;; * Boolean literals map to cl:t / cl:nil.
 ;;; * Quasiquote / unquote / unquote-splicing expand to plain
@@ -70,9 +76,11 @@ returns EOF-VALUE instead of signalling an error."
   (member ch '(#\Space #\Tab #\Newline #\Return #\Page) :test #'char=))
 
 (defun delimiter-char-p (ch)
-  "Characters that end a token in Scheme."
+  "True if CH ends a token: whitespace, or a terminating macro character
+in the current readtable."
   (or (whitespace-char-p ch)
-      (member ch '(#\( #\) #\[ #\] #\" #\; #\,) :test #'char=)))
+      (member ch (scheme-readtable-terminating-characters *scheme-readtable*)
+              :test #'char=)))
 
 (defun skip-whitespace (stream)
   "Consume whitespace characters from STREAM."
@@ -105,106 +113,129 @@ returns EOF-VALUE instead of signalling an error."
       finally (when (> depth 0)
                 (read-error "Unterminated block comment")))))
 
-
 ;;; ------------------------------------------------------------------
 ;;; Core dispatch
 ;;; ------------------------------------------------------------------
 
-(defun %skip-whitespace-and-comments (stream)
-  "Skip whitespace and line comments. Returns when a non-whitespace,
-non-comment character is found, or EOF is reached."
+(defun %read-macro-char (stream ch)
+  "CH is a macro character (with a handler in *scheme-readtable*) that
+has NOT yet been consumed. Consume it and invoke its handler. Return
+(values DATUM T) if it produced a datum, or (values NIL NIL) if it
+produced none (a comment)."
+  (read-char stream)
+  (let* ((fn (scheme-macro-character *scheme-readtable* ch))
+         (results (multiple-value-list (funcall fn stream ch))))
+    (if results
+        (values (first results) t)
+        (values nil nil))))
+
+(defun %scheme-read (stream eof-error-p eof-value)
+  "Internal entry point: skip whitespace, then dispatch on the next
+character via the readtable. Loops past comments, which produce no
+datum."
   (loop
     (skip-whitespace stream)
     (let ((ch (peek-char nil stream nil nil)))
       (cond
         ((null ch)
-         (return))
-        ((char= ch #\;)
-         (read-char stream)
-         (skip-line-comment stream))
+         (return (if eof-error-p
+                     (error 'end-of-file :stream stream)
+                     eof-value)))
+        ((scheme-macro-character *scheme-readtable* ch)
+         (multiple-value-bind (datum foundp) (%read-macro-char stream ch)
+           (when foundp (return datum))))
         (t
-         (return))))))
+         (return (%read-atom stream)))))))
 
-(defparameter *comment-marker* (list :comment)
-  "Unique marker returned by %READ-HASH for block/datum comments,
-signaling that no datum was produced and reading should continue.")
+;;; ------------------------------------------------------------------
+;;; Reader macros: quote family
+;;; ------------------------------------------------------------------
 
-(defun %scheme-read (stream eof-error-p eof-value)
-  "Internal entry point: skip whitespace/comments, then dispatch on next
-char. Loops past block/datum comments, which produce no datum."
-  (loop
-    (%skip-whitespace-and-comments stream)
-    (let ((ch (peek-char nil stream nil nil)))
-      (if (null ch)
-          (return (if eof-error-p
-                      (error 'end-of-file :stream stream)
-                      eof-value))
-          (let ((result (case ch
-                          (#\# (%read-hash stream))
-                          (#\' (%read-quote stream))
-                          (#\` (%read-quasiquote stream))
-                          (#\, (%read-comma stream))
-                          (#\" (%read-string stream))
-                          (#\( (%read-list stream #\)))
-                          (#\[ (%read-list stream #\]))
-                          ((#\) #\]) (%read-unexpected-closer stream))
-                          (t (%read-atom stream)))))
-            (unless (eq result *comment-marker*)
-              (return result)))))))
+(defun %read-quote (stream char)
+  "Read a quote form. CHAR is #\\' (already consumed)."
+  (declare (ignore char))
+  (list (%scheme-symbol "quote")
+        (%scheme-read stream t nil)))
 
-(defun %read-line-comment (stream)
-  "Consume a line comment from STREAM."
-  (read-char stream)
-  (skip-line-comment stream))
+(defun %read-quasiquote (stream char)
+  "Read a quasiquote form. CHAR is #\\` (already consumed)."
+  (declare (ignore char))
+  (list (%scheme-symbol "quasiquote")
+        (%scheme-read stream t nil)))
 
-(defun %read-hash (stream)
-  "Consume '#' and parse a hash-prefixed datum from STREAM."
-  (read-char stream)
+(defun %read-comma (stream char)
+  "Read an unquote or unquote-splicing form. CHAR is #\\, (consumed)."
+  (declare (ignore char))
   (let ((ch (peek-char nil stream nil nil)))
-    (case ch
-      (#\| (read-char stream) (skip-block-comment stream) *comment-marker*)
-      (#\; (read-char stream) (%scheme-read stream t nil) *comment-marker*)
-      (t (%read-hash-prefix stream ch)))))
+    (if (and ch (char= ch #\@))
+        (progn
+          (read-char stream)
+          (list (%scheme-symbol "unquote-splicing")
+                (%scheme-read stream t nil)))
+        (list (%scheme-symbol "unquote")
+              (%scheme-read stream t nil)))))
 
-(defun %read-hash-prefix (stream ch2)
-  "Parse a hash-prefixed datum from STREAM. CH2 is the character right
-after '#', not yet consumed."
-  (case ch2
-    ((#\t #\T)
-     (let ((word (%read-identifier-chars stream)))
-       (unless (member word '("t" "true") :test #'string-equal)
-         (read-error "Invalid boolean literal: #~a" word)))
-     t)
-    ((#\f #\F)
-     (let ((word (%read-identifier-chars stream)))
-       (unless (member word '("f" "false") :test #'string-equal)
-         (read-error "Invalid boolean literal: #~a" word)))
-     nil)
-    (#\\
-     (read-char stream)
-     (%read-character stream))
-    (#\(
-     (coerce (%read-list stream #\)) 'vector))
-    ((#\b #\B)
-     (read-char stream)
-     (%read-prefixed-number stream 2))
-    ((#\o #\O)
-     (read-char stream)
-     (%read-prefixed-number stream 8))
-    ((#\d #\D)
-     (read-char stream)
-     (%read-prefixed-number stream 10))
-    ((#\x #\X)
-     (read-char stream)
-     (%read-prefixed-number stream 16))
-    ((#\e #\E)
-     (read-char stream)
-     (%read-exact-number stream t))
-    ((#\i #\I)
-     (read-char stream)
-     (%read-exact-number stream nil))
-    (t
-     (read-error "Unknown # prefix: #~a" (or ch2 "EOF")))))
+;;; ------------------------------------------------------------------
+;;; Reader macros: comments
+;;; ------------------------------------------------------------------
+
+(defun %read-line-comment (stream char)
+  "Skip a line comment. CHAR is #\\; (already consumed)."
+  (declare (ignore char))
+  (skip-line-comment stream)
+  (values))
+
+(defun %read-block-comment (stream sub)
+  "Skip a #| ... |# block comment. SUB is #\\| (already consumed)."
+  (declare (ignore sub))
+  (skip-block-comment stream)
+  (values))
+
+(defun %read-datum-comment (stream sub)
+  "Skip a #; datum comment by reading and discarding the next datum.
+SUB is #\\; (already consumed)."
+  (declare (ignore sub))
+  (%scheme-read stream t nil)
+  (values))
+
+;;; ------------------------------------------------------------------
+;;; Reader macros: hash dispatch
+;;; ------------------------------------------------------------------
+
+(defun %read-hash (stream char)
+  "Reader for '#'. CHAR is #\\# (already consumed). Read the following
+sub-character and dispatch it via the readtable's dispatch table.
+Propagates the sub-handler's values, including none for comments."
+  (declare (ignore char))
+  (let* ((sub (read-char stream nil nil))
+         (fn (and sub (scheme-dispatch-macro-character *scheme-readtable* sub))))
+    (if fn
+        (funcall fn stream sub)
+        (read-error "Unknown # prefix: #~a" (or sub "EOF")))))
+
+(defun %read-hash-boolean (stream sub)
+  "Read a boolean literal. SUB is one of t/T/f/F (already consumed);
+the rest of the literal word follows."
+  (let ((word (concatenate 'string (string sub)
+                           (%read-identifier-chars stream))))
+    (cond
+      ((member word '("t" "true") :test #'string-equal) t)
+      ((member word '("f" "false") :test #'string-equal) nil)
+      (t (read-error "Invalid boolean literal: #~a" word)))))
+
+(defun %read-vector (stream sub)
+  "Read a vector literal #( ... ). SUB is #\\( (already consumed)."
+  (declare (ignore sub))
+  (coerce (%read-list stream #\() 'vector))
+
+(defun %read-radix-number (stream sub)
+  "Read a radix-prefixed number. SUB is one of b/o/d/x (consumed)."
+  (%read-prefixed-number stream (ecase (char-downcase sub)
+                                  (#\b 2) (#\o 8) (#\d 10) (#\x 16))))
+
+(defun %read-exact (stream sub)
+  "Read an exactness-prefixed number. SUB is e or i (consumed)."
+  (%read-exact-number stream (char-equal sub #\e)))
 
 (defun %read-prefixed-number (stream radix)
   "Read a number token from STREAM after a radix prefix (#b, #o, #d, #x)."
@@ -219,7 +250,7 @@ after '#', not yet consumed."
 optionally followed by a radix prefix (#b, #o, #d, #x)."
   (let ((num (if (eql (peek-char nil stream nil nil) #\#)
                  (progn (read-char stream)
-                        (%read-hash-prefix stream (peek-char nil stream nil nil)))
+                        (%read-hash stream #\#))
                  (%read-prefixed-number stream 10))))
     (if exactp
         (rationalize num)
@@ -244,9 +275,9 @@ optionally followed by a radix prefix (#b, #o, #d, #x)."
     ("nul"       . #\Null))
   "Mapping from Scheme named character literals to their characters.")
 
-(defun %read-character (stream)
-  "Read a Scheme character literal from STREAM, called after '#\\' has
-been consumed."
+(defun %read-character (stream sub)
+  "Read a Scheme character literal. SUB is #\\\\ (already consumed)."
+  (declare (ignore sub))
   (let ((ch (read-char stream nil nil)))
     (when (null ch)
       (read-error "Unexpected EOF after #\\"))
@@ -261,29 +292,9 @@ been consumed."
                 (read-error "Unknown character name: ~a" name)))
           ch))))
 
-(defun %read-quote (stream)
-  "Read a quote form from STREAM."
-  (read-char stream)
-  (list (%scheme-symbol "quote")
-        (%scheme-read stream t nil)))
-
-(defun %read-quasiquote (stream)
-  "Read a quasiquote form from STREAM."
-  (read-char stream)
-  (list (%scheme-symbol "quasiquote")
-        (%scheme-read stream t nil)))
-
-(defun %read-comma (stream)
-  "Read an unquote or unquote-splicing form from STREAM."
-  (read-char stream)
-  (let ((ch (peek-char nil stream nil nil)))
-    (if (and ch (char= ch #\@))
-        (progn
-          (read-char stream)
-          (list (%scheme-symbol "unquote-splicing")
-                (%scheme-read stream t nil)))
-        (list (%scheme-symbol "unquote")
-              (%scheme-read stream t nil)))))
+;;; ------------------------------------------------------------------
+;;; Strings
+;;; ------------------------------------------------------------------
 
 (defparameter *string-escapes*
   '((#\n . #\Newline)
@@ -295,9 +306,9 @@ been consumed."
   "Mapping from string escape characters to the characters they expand to.
 Any escape not present here expands to itself.")
 
-(defun %read-string (stream)
-  "Read a string literal from STREAM. Consumes the opening '\"'."
-  (read-char stream)
+(defun %read-string (stream char)
+  "Read a string literal. CHAR is the opening #\\\" (already consumed)."
+  (declare (ignore char))
   (with-output-to-string (buf)
     (loop
       (let ((ch (read-char stream nil nil)))
@@ -316,13 +327,17 @@ Any escape not present here expands to itself.")
           (t
            (write-char ch buf)))))))
 
-(defun %read-list (stream close-char)
-  "Read a list from STREAM. Consumes the opening '(' or '['.
-CLOSE-CHAR is the matching ')' or ']'."
-  (read-char stream)
-  (let ((elems nil))
+;;; ------------------------------------------------------------------
+;;; Lists and dotted pairs
+;;; ------------------------------------------------------------------
+
+(defun %read-list (stream open-char)
+  "Read a list. OPEN-CHAR is the opening ( or [ (already consumed).
+Returns a proper or improper list, closed by the matching ) or ]."
+  (let ((close-char (ecase open-char (#\( #\)) (#\[ #\])))
+        (elems nil))
     (loop
-      (%skip-whitespace-and-comments stream)
+      (skip-whitespace stream)
       (let ((ch (peek-char nil stream nil nil)))
         (cond
           ((null ch)
@@ -336,23 +351,49 @@ CLOSE-CHAR is the matching ')' or ']'."
              (cond
                ((or (null next) (delimiter-char-p next))
                 (let ((cdr-val (%scheme-read stream t nil)))
-                  (%skip-whitespace-and-comments stream)
-                  (let ((closing (read-char stream nil nil)))
-                    (unless (and closing (char= closing close-char))
-                      (read-error "Expected ~c after cdr in dotted pair, got ~a"
-                                  close-char closing)))
+                  (%expect-close stream close-char)
                   (return (nconc (nreverse elems) cdr-val))))
                (t
                 (let* ((rest (%read-identifier-chars stream))
                        (token (concatenate 'string "." rest)))
                   (push (%parse-atom token) elems))))))
+          ((scheme-macro-character *scheme-readtable* ch)
+           (multiple-value-bind (datum foundp) (%read-macro-char stream ch)
+             (when foundp (push datum elems))))
           (t
-           (push (%scheme-read stream t nil) elems)))))))
+           (push (%read-atom stream) elems)))))))
 
-(defun %read-unexpected-closer (stream)
+(defun %expect-close (stream close-char)
+  "After a dotted-pair cdr, skip trailing whitespace and comments and
+require CLOSE-CHAR; signal an error on any further datum or EOF."
+  (loop
+    (skip-whitespace stream)
+    (let ((ch (peek-char nil stream nil nil)))
+      (cond
+        ((null ch)
+         (read-error "Expected ~c after cdr in dotted pair, got EOF"
+                     close-char))
+        ((char= ch close-char)
+         (read-char stream)
+         (return))
+        ((scheme-macro-character *scheme-readtable* ch)
+         (multiple-value-bind (datum foundp) (%read-macro-char stream ch)
+           (declare (ignore datum))
+           (when foundp
+             (read-error "Expected ~c after cdr in dotted pair"
+                         close-char))))
+        (t
+         (read-error "Expected ~c after cdr in dotted pair, got ~a"
+                     close-char ch))))))
+
+(defun %read-unexpected-closer (stream char)
   "Signal an error for an unexpected closing delimiter."
-  (let ((ch (peek-char nil stream nil nil)))
-    (read-error "Unexpected closing delimiter: ~c" ch)))
+  (declare (ignore stream))
+  (read-error "Unexpected closing delimiter: ~c" char))
+
+;;; ------------------------------------------------------------------
+;;; Atoms
+;;; ------------------------------------------------------------------
 
 (defun %read-identifier-chars (stream)
   "Read consecutive non-delimiter characters from STREAM."
@@ -395,3 +436,37 @@ Returns the number, or NIL if it doesn't parse."
              (when (numberp val)
                val)))
        (error () nil)))))
+
+;;; ------------------------------------------------------------------
+;;; Default readtable
+;;; ------------------------------------------------------------------
+
+(defun make-default-scheme-readtable ()
+  "Build the default Scheme readtable with all standard reader macros."
+  (let ((rt (make-scheme-readtable)))
+    ;; Terminating macro characters
+    (set-scheme-macro-character rt #\( #'%read-list)
+    (set-scheme-macro-character rt #\[ #'%read-list)
+    (set-scheme-macro-character rt #\) #'%read-unexpected-closer)
+    (set-scheme-macro-character rt #\] #'%read-unexpected-closer)
+    (set-scheme-macro-character rt #\" #'%read-string)
+    (set-scheme-macro-character rt #\; #'%read-line-comment)
+    (set-scheme-macro-character rt #\, #'%read-comma)
+    ;; Non-terminating macro characters
+    (set-scheme-macro-character rt #\# #'%read-hash t)
+    (set-scheme-macro-character rt #\' #'%read-quote t)
+    (set-scheme-macro-character rt #\` #'%read-quasiquote t)
+    ;; Dispatch (#) sub-characters
+    (set-scheme-dispatch-macro-character rt #\\ #'%read-character)
+    (set-scheme-dispatch-macro-character rt #\( #'%read-vector)
+    (dolist (c '(#\t #\T #\f #\F))
+      (set-scheme-dispatch-macro-character rt c #'%read-hash-boolean))
+    (dolist (c '(#\b #\B #\o #\O #\d #\D #\x #\X))
+      (set-scheme-dispatch-macro-character rt c #'%read-radix-number))
+    (dolist (c '(#\e #\E #\i #\I))
+      (set-scheme-dispatch-macro-character rt c #'%read-exact))
+    (set-scheme-dispatch-macro-character rt #\| #'%read-block-comment)
+    (set-scheme-dispatch-macro-character rt #\; #'%read-datum-comment)
+    rt))
+
+(setf *scheme-readtable* (make-default-scheme-readtable))

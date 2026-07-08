@@ -7,6 +7,7 @@
   :serial t
   :components ((:file "package")
                (:file "util")
+               (:file "readtable")
                (:file "parser")
                (:file "environment")
                (:file "evaluate")

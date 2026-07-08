@@ -145,3 +145,20 @@
     (ok (equal '(1 2 3) (cl-scheme::scheme-read-all-from-string "1 2 3")))
     (ok (equal nil (cl-scheme::scheme-read-all-from-string "")))
     (ok (equal nil (cl-scheme::scheme-read-all-from-string "#| just a comment |#")))))
+
+(deftest parser-readtable-test
+  (testing "a copied readtable can be customized without touching the default"
+    (let ((custom (cl-scheme::copy-scheme-readtable cl-scheme::*scheme-readtable*)))
+      (cl-scheme::set-scheme-macro-character
+       custom #\$
+       (lambda (stream char)
+         (declare (ignore stream char))
+         (cl-scheme::%scheme-symbol "dollar")))
+      ;; The custom readtable treats $ as a macro character
+      (ok (string= "dollar"
+                   (symbol-name
+                    (let ((cl-scheme::*scheme-readtable* custom))
+                      (cl-scheme::scheme-read-from-string "$")))))
+      ;; The default readtable is unaffected: $ is an ordinary symbol char
+      (ok (null (cl-scheme::scheme-macro-character cl-scheme::*scheme-readtable* #\$)))
+      (ok (string= "$" (symbol-name (cl-scheme::scheme-read-from-string "$")))))))
