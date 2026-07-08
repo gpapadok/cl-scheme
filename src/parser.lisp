@@ -164,6 +164,22 @@ non-comment character is found, or EOF is reached."
       (t
        (%read-hash-prefix stream ch)))))
 
+(defparameter *hash-boolean-literals*
+  '(("t" . t) ("true" . t)
+    ("f" . nil) ("false" . nil))
+  "Mapping from #-boolean literal spellings to their boolean value.")
+
+(defun %read-hash-prefix (stream ch2)
+  "Parse a hash-prefixed datum from STREAM. CH2 is the character right
+after '#', not yet consumed."
+  (if (and ch2 (char= ch2 #\\))
+      (progn (read-char stream) (%read-character stream))
+      (let* ((word (%read-identifier-chars stream))
+             (entry (assoc word *hash-boolean-literals* :test #'string-equal)))
+        (if entry
+            (cdr entry)
+            (read-error "Unknown # prefix: #~a" word)))))
+
 ;;; ------------------------------------------------------------------
 ;;; Character literals
 ;;; ------------------------------------------------------------------
