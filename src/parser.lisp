@@ -164,6 +164,42 @@ non-comment character is found, or EOF is reached."
       (t
        (%read-hash-prefix stream ch)))))
 
+;;; ------------------------------------------------------------------
+;;; Character literals
+;;; ------------------------------------------------------------------
+
+(defparameter *named-characters*
+  '(("space"     . #\Space)
+    ("newline"   . #\Newline)
+    ("tab"       . #\Tab)
+    ("return"    . #\Return)
+    ("backspace" . #\Backspace)
+    ("delete"    . #\Rubout)
+    ("rubout"    . #\Rubout)
+    ("escape"    . #\Escape)
+    ("altmode"   . #\Escape)
+    ("page"      . #\Page)
+    ("null"      . #\Null)
+    ("nul"       . #\Null))
+  "Mapping from Scheme named character literals to their characters.")
+
+(defun %read-character (stream)
+  "Read a Scheme character literal from STREAM, called after '#\\' has
+been consumed."
+  (let ((ch (read-char stream nil nil)))
+    (when (null ch)
+      (read-error "Unexpected EOF after #\\"))
+    (let ((next (peek-char nil stream nil nil)))
+      (if (and (alpha-char-p ch) next (alpha-char-p next))
+          (let* ((name (concatenate 'string (string ch)
+                                     (%read-identifier-chars stream)))
+                 (entry (assoc (string-downcase name) *named-characters*
+                                :test #'string=)))
+            (if entry
+                (cdr entry)
+                (read-error "Unknown character name: ~a" name)))
+          ch))))
+
 (defun %read-quote (stream)
   "Read a quote form from STREAM."
   (read-char stream)
