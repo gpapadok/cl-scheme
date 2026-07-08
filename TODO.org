@@ -14,6 +14,7 @@
 - [ ] ~case~ and ~cond~ should work with multiple expressions in a clause.
 - [ ] Defining a variable twice in a let form should throw an error.
 - [ ] Macro expansion and evaluation are currently coupled. Separate them.
+- [ ] env dump after define
 
 * Code quality and tests
 - [ ] Add more sad path tests.
