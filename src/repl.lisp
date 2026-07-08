@@ -3,7 +3,7 @@
 (defun prompt-expr ()
   (format *query-io* "λ> ")
   (force-output *query-io*)
-  (read t t))
+  (scheme-read *standard-input*))
 
 (defun repl ()
   (let ((env (create-global-env :alist-env)))

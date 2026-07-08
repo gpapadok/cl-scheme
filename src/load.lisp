@@ -2,10 +2,11 @@
 
 (defun load-script (filename env &key quiet)
   (with-open-file (script filename)
-    (let ((result nil))
+    (let ((eof (list nil))
+          (result nil))
       (loop
-        (let ((sexp (read script nil :eof)))
-          (if (eq sexp :eof)
+        (let ((sexp (scheme-read script nil eof)))
+          (if (eq sexp eof)
               (progn
                 (when (null quiet)
                   (format t "~a~%" result))
