@@ -165,21 +165,27 @@ char. Loops past block/datum comments, which produce no datum."
       (#\; (read-char stream) (%scheme-read stream t nil) *comment-marker*)
       (t (%read-hash-prefix stream ch)))))
 
-(defparameter *hash-boolean-literals*
-  '(("t" . t) ("true" . t)
-    ("f" . nil) ("false" . nil))
-  "Mapping from #-boolean literal spellings to their boolean value.")
-
 (defun %read-hash-prefix (stream ch2)
   "Parse a hash-prefixed datum from STREAM. CH2 is the character right
 after '#', not yet consumed."
-  (if (and ch2 (char= ch2 #\\))
-      (progn (read-char stream) (%read-character stream))
-      (let* ((word (%read-identifier-chars stream))
-             (entry (assoc word *hash-boolean-literals* :test #'string-equal)))
-        (if entry
-            (cdr entry)
-            (read-error "Unknown # prefix: #~a" word)))))
+  (case ch2
+    ((#\t #\T)
+     (let ((word (%read-identifier-chars stream)))
+       (unless (member word '("t" "true") :test #'string-equal)
+         (read-error "Invalid boolean literal: #~a" word)))
+     t)
+    ((#\f #\F)
+     (let ((word (%read-identifier-chars stream)))
+       (unless (member word '("f" "false") :test #'string-equal)
+         (read-error "Invalid boolean literal: #~a" word)))
+     nil)
+    (#\\
+     (read-char stream)
+     (%read-character stream))
+    (#\(
+     (coerce (%read-list stream #\)) 'vector))
+    (t
+     (read-error "Unknown # prefix: #~a" (or ch2 "EOF")))))
 
 ;;; ------------------------------------------------------------------
 ;;; Character literals
